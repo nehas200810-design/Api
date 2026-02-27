@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NASA APOD Viewer - Space Vibes</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: #e0f7ff;
+      background: linear-gradient(135deg, #0a001f 0%, #120033 40%, #001133 70%, #0a0e17 100%);
+      background-attachment: fixed;
+      min-height: 100vh;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(circle at 20% 30%, rgba(100, 0, 255, 0.08) 0%, transparent 40%),
+                  radial-gradient(circle at 80% 70%, rgba(0, 200, 255, 0.06) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: -1;
+    }
+    h1 {
+      color: #a78bfa; /* purple accent */
+      text-align: center;
+      text-shadow: 0 0 15px #a78bfa80, 0 0 30px #7c3aed60;
+      margin-bottom: 30px;
+    }
+    .controls {
+      text-align: center;
+      margin: 20px 0;
+    }
+    button, input {
+      padding: 12px 20px;
+      margin: 8px;
+      font-size: 16px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    button {
+      background: linear-gradient(90deg, #7c3aed, #00d4ff);
+      color: white;
+      font-weight: bold;
+      box-shadow: 0 4px 15px rgba(124, 58, 237, 0.4);
+    }
+    button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(124, 58, 237, 0.6);
+    }
+    input[type="date"] {
+      background: #1a0033;
+      color: #e0f7ff;
+      border: 1px solid #a78bfa50;
+    }
+    .card {
+      background: rgba(10, 0, 31, 0.65);
+      border-radius: 20px;
+      padding: 25px;
+      max-width: 950px;
+      margin: 0 auto;
+      border: 1px solid #a78bfa40;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 15px 40px rgba(0,0,0,0.7);
+    }
+    #title {
+      color: #a78bfa;
+      font-size: 2em;
+      margin: 15px 0;
+      text-shadow: 0 0 10px #a78bfa60;
+    }
+    #media {
+      max-width: 100%;
+      border-radius: 16px;
+      box-shadow: 0 10px 35px rgba(0,0,0,0.8);
+      margin: 20px 0;
+    }
+    #explanation {
+      line-height: 1.7;
+      font-size: 1.05em;
+      margin-top: 20px;
+    }
+    #loading {
+      text-align: center;
+      font-size: 1.5em;
+      color: #00d4ff;
+      margin: 40px 0;
+    }
+    #error {
+      color: #ff6b6b;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🌌 NASA Astronomy Picture of the Day</h1>
+
+  <div class="controls">
+    <button onclick="getToday()">Today</button>
+    <button onclick="getRandom()">Random</button>
+    <input type="date" id="date" onchange="loadByDate()">
+  </div>
+
+  <div class="card">
+    <div id="loading">Fetching cosmic wonders...</div>
+    <h2 id="title"></h2>
+    <div id="date-display"></div>
+    <img id="media" alt="NASA APOD" style="display:none;">
+    <iframe id="video" style="display:none; width:100%; height:420px; border:none; border-radius:16px;"></iframe>
+    <p id="explanation"></p>
+    <p id="error"></p>
+  </div>
+
+  <script>
+    const API_KEY = "HZyDUokcoFpze7iDIhv3vJsfDgBVMU64qirCx5ty";
+
+    document.getElementById("date").max = new Date().toISOString().split("T")[0];
+
+    async function fetchAPOD(date = "") {
+      const loading = document.getElementById("loading");
+      const titleEl = document.getElementById("title");
+      const dateEl = document.getElementById("date-display");
+      const expEl = document.getElementById("explanation");
+      const img = document.getElementById("media");
+      const video = document.getElementById("video");
+      const errEl = document.getElementById("error");
+
+      loading.style.display = "block";
+      titleEl.textContent = "";
+      dateEl.textContent = "";
+      expEl.textContent = "";
+      img.style.display = "none";
+      video.style.display = "none";
+      errEl.textContent = "";
+
+      try {
+        let url = `https://api.nasa.gov/planetary/apod?api_key=${API_KEY}`;
+        if (date) url += `&date=${date}`;
+
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Error ${res.status}: ${await res.text()}`);
+
+        const data = await res.json();
+
+        titleEl.textContent = data.title || "Title unavailable";
+        dateEl.textContent = data.date || "";
+        expEl.textContent = data.explanation || "No explanation available.";
+
+        if (data.media_type === "image") {
+          img.src = data.hdurl || data.url;
+          img.style.display = "block";
+        } else if (data.media_type === "video" && data.url.includes("youtube")) {
+          let embed = data.url.replace("watch?v=", "embed/").split("&")[0];
+          video.src = embed;
+          video.style.display = "block";
+        } else if (data.url) {
+          expEl.innerHTML += `<br><br><a href="${data.url}" style="color:#a78bfa; font-weight:bold;">Open media here →</a>`;
+        }
+      } catch (err) {
+        errEl.textContent = "Oops! " + err.message + "\n\nCheck internet or wait if rate-limited (your key: 1000 req/hour).";
+        console.error(err);
+      } finally {
+        loading.style.display = "none";
+      }
+    }
+
+    function getToday() { fetchAPOD(); }
+    function loadByDate() {
+      const d = document.getElementById("date").value;
+      if (d) fetchAPOD(d);
+    }
+    function getRandom() {
+      const start = new Date(1995, 5, 16).getTime();
+      const end = Date.now();
+      const randTime = start + Math.random() * (end - start);
+      const randDate = new Date(randTime).toISOString().split("T")[0];
+      document.getElementById("date").value = randDate;
+      fetchAPOD(randDate);
+    }
+
+    getToday(); // Load today's APOD on open
+  </script>
+
+</body>
+</html>
